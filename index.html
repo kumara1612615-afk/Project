@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Weapon Access Control | Real-Time Dashboard</title>
+    <!-- Google Fonts & Font Awesome Icons -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400;14..32,500;14..32,600;14..32,700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Firebase SDKs -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.2/firebase-database-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #0a0f1e 0%, #0c1222 100%);
+            min-height: 100vh;
+            padding: 2rem 1.5rem;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        /* header section */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 2rem;
+            background: rgba(18, 25, 45, 0.65);
+            backdrop-filter: blur(8px);
+            border-radius: 2rem;
+            padding: 1rem 2rem;
+            border: 1px solid rgba(66, 153, 225, 0.2);
+            box-shadow: 0 8px 20px rgba(0,0,0,0.3);
+        }
+
+        .title h1 {
+            font-size: 1.7rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #E0E7FF, #A5D8FF);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            letter-spacing: -0.3px;
+        }
+
+        .title p {
+            color: #8e9bb5;
+            font-size: 0.8rem;
+            margin-top: 0.2rem;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .status-badge {
+            background: #0f172ad9;
+            border-radius: 40px;
+            padding: 0.5rem 1.2rem;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            backdrop-filter: blur(4px);
+            border: 1px solid #2d3a5e;
+        }
+
+        .live-led {
+            width: 12px;
+            height: 12px;
+            background-color: #10b981;
+            border-radius: 50%;
+            box-shadow: 0 0 8px #10b981;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.4; transform: scale(0.9);}
+            100% { opacity: 1; transform: scale(1.2);}
+        }
+
+        .badge-text {
+            font-weight: 500;
+            color: #cbd5e6;
+            font-size: 0.85rem;
+        }
+
+        /* stats cards */
+        .stats-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            flex: 1;
+            min-width: 180px;
+            background: rgba(15, 23, 42, 0.7);
+            backdrop-filter: blur(12px);
+            border-radius: 1.5rem;
+            padding: 1.2rem 1.5rem;
+            border: 1px solid rgba(56, 189, 248, 0.2);
+            transition: all 0.2s;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+        }
+
+        .stat-card:hover {
+            border-color: #3b82f680;
+            transform: translateY(-3px);
+        }
+
+        .stat-title {
+            color: #94a3b8;
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-bottom: 0.6rem;
+        }
+
+        .stat-value {
+            font-size: 2.2rem;
+            font-weight: 800;
+            color: #f1f5f9;
+            line-height: 1.2;
+        }
+
+        .stat-sub {
+            font-size: 0.75rem;
+            color: #5b6e8c;
+            margin-top: 0.5rem;
+        }
+
+        /* live weapon state */
+        .weapon-panel {
+            background: linear-gradient(105deg, #111827 0%, #0f172a 100%);
+            border-radius: 1.8rem;
+            margin-bottom: 2rem;
+            border-left: 6px solid;
+            transition: border 0.2s;
+            overflow: hidden;
+            box-shadow: 0 12px 30px -8px black;
+        }
+
+        .weapon-state {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 1rem 2rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .weapon-label {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+        }
+
+        .weapon-icon {
+            font-size: 2.5rem;
+        }
+
+        .weapon-text h3 {
+            font-size: 1.2rem;
+            font-weight: 500;
+            color: #cbd5e6;
+        }
+
+        .weapon-text span {
+            font-weight: 800;
+            font-size: 1.7rem;
+            letter-spacing: 1px;
+        }
+
+        .badge-status {
+            background: #1e293b;
+            padding: 0.5rem 1.2rem;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 1rem;
+        }
+
+        /* logs table */
+        .logs-container {
+            background: rgba(2, 6, 23, 0.55);
+            backdrop-filter: blur(10px);
+            border-radius: 1.8rem;
+            border: 1px solid #1e2a44;
+            overflow: hidden;
+        }
+
+        .logs-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 1.2rem 1.8rem;
+            background: #0b1120cc;
+            border-bottom: 1px solid #1e2a44;
+            flex-wrap: wrap;
+        }
+
+        .logs-header h3 {
+            color: #e2e8f0;
+            font-weight: 600;
+            font-size: 1.3rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .refresh-btn {
+            background: #1e2a4a;
+            border: none;
+            padding: 8px 18px;
+            border-radius: 2rem;
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+            transition: 0.2s;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .refresh-btn:hover {
+            background: #2d3e6e;
+        }
+
+        .table-wrapper {
+            overflow-x: auto;
+            max-height: 480px;
+            overflow-y: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.85rem;
+        }
+
+        th {
+            text-align: left;
+            padding: 1rem 1.2rem;
+            background: #0f172f;
+            color: #a3b8e6;
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+            backdrop-filter: blur(4px);
+        }
+
+        td {
+            padding: 0.9rem 1.2rem;
+            border-bottom: 1px solid #1e2a3e;
+            color: #ccd6f0;
+        }
+
+        tr:hover td {
+            background-color: #131e36;
+        }
+
+        .uid-badge {
+            font-family: monospace;
+            background: #0a0f1e;
+            padding: 4px 8px;
+            border-radius: 20px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            font-size: 0.75rem;
+        }
+
+        .status-on {
+            color: #4ade80;
+            font-weight: 600;
+            background: #14532d30;
+            padding: 4px 10px;
+            border-radius: 30px;
+            display: inline-block;
+        }
+
+        .status-off {
+            color: #facc15;
+            background: #713f1230;
+            padding: 4px 10px;
+            border-radius: 30px;
+            display: inline-block;
+        }
+
+        .status-denied {
+            color: #f87171;
+            background: #7f1a1a30;
+            padding: 4px 10px;
+            border-radius: 30px;
+            display: inline-block;
+        }
+
+        .footer-note {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 0.7rem;
+            color: #5a6e8c;
+        }
+
+        i {
+            margin-right: 6px;
+        }
+
+        @media (max-width: 680px) {
+            body {
+                padding: 1rem;
+            }
+            .stat-value {
+                font-size: 1.6rem;
+            }
+            .weapon-state {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- Header -->
+    <div class="header">
+        <div class="title">
+            <h1><i class="fas fa-shield-alt"></i> ARMORY ACCESS CONTROL</h1>
+            <p><i class="fas fa-microchip"></i> RFID weapon system | real-time sync</p>
+        </div>
+        <div class="status-badge">
+            <div class="live-led"></div>
+            <div class="badge-text"><i class="fas fa-database"></i> Firebase LIVE</div>
+            <div class="badge-text"><i class="fas fa-wifi"></i> connected</div>
+        </div>
+    </div>
+
+    <!-- Stats Row -->
+    <div class="stats-row">
+        <div class="stat-card">
+            <div class="stat-title"><i class="fas fa-id-card"></i> TOTAL LOGS</div>
+            <div class="stat-value" id="totalLogsCount">0</div>
+            <div class="stat-sub">authorized + denied events</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-title"><i class="fas fa-check-circle"></i> AUTHORIZED</div>
+            <div class="stat-value" id="authorizedCount">0</div>
+            <div class="stat-sub">successful accesses</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-title"><i class="fas fa-ban"></i> UNAUTHORIZED</div>
+            <div class="stat-value" id="unauthorizedCount">0</div>
+            <div class="stat-sub">denied attempts</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-title"><i class="fas fa-clock"></i> LAST UPDATE</div>
+            <div class="stat-value" id="lastUpdateTime">--:--:--</div>
+            <div class="stat-sub">latest log timestamp</div>
+        </div>
+    </div>
+
+    <!-- Live Weapon State Panel -->
+    <div class="weapon-panel" id="weaponPanel">
+        <div class="weapon-state">
+            <div class="weapon-label">
+                <div class="weapon-icon"><i class="fas fa-gun" id="weaponIcon"></i></div>
+                <div class="weapon-text">
+                    <h3>WEAPON SYSTEM</h3>
+                    <span id="weaponStateText">LOCKED</span>
+                </div>
+            </div>
+            <div class="badge-status" id="weaponBadge">
+                <i class="fas fa-lock"></i> SAFE MODE
+            </div>
+        </div>
+    </div>
+
+    <!-- Logs Section -->
+    <div class="logs-container">
+        <div class="logs-header">
+            <h3><i class="fas fa-history"></i> ACCESS LOGS (recent activity)</h3>
+            <button class="refresh-btn" id="manualRefresh"><i class="fas fa-sync-alt"></i> Refresh</button>
+        </div>
+        <div class="table-wrapper">
+            <table id="logsTable">
+                <thead>
+                    <tr><th>Timestamp</th><th>Card UID</th><th>Access Status</th></tr>
+                </thead>
+                <tbody id="logsTableBody">
+                    <tr><td colspan="3" style="text-align:center;">Loading logs...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+    <div class="footer-note">
+        <i class="fas fa-rss"></i> Data from Firebase Realtime DB | weapon toggles via authorized master card: B5A3BB1
+    </div>
+</div>
+
+<script>
+    // ------------------- FIREBASE CONFIGURATION (identical to Arduino) -------------------
+    const firebaseConfig = {
+        apiKey: "AIzaSyASJ7eYa3v6XERrJ7rd08OVvRvDUSd1xG0",
+        authDomain: "project-d68ed.firebaseapp.com",
+        databaseURL: "https://project-d68ed-default-rtdb.asia-southeast1.firebasedatabase.app",
+        projectId: "project-d68ed",
+        storageBucket: "project-d68ed.firebasestorage.app",
+        messagingSenderId: "1097910480958",
+        appId: "1:1097910480958:web:2d6c5e5e1a0e6c2a3b4c5d"
+    };
+
+    // Initialize Firebase
+    const app = firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    // Reference to logs path (same as arduino: "/logs/" + millis() )
+    // Each log has child: UID, status, time
+    const logsRef = database.ref('/logs');
+
+    // DOM elements
+    const totalLogsSpan = document.getElementById('totalLogsCount');
+    const authorizedSpan = document.getElementById('authorizedCount');
+    const unauthorizedSpan = document.getElementById('unauthorizedCount');
+    const lastUpdateSpan = document.getElementById('lastUpdateTime');
+    const weaponStateTextSpan = document.getElementById('weaponStateText');
+    const weaponBadgeDiv = document.getElementById('weaponBadge');
+    const weaponIcon = document.getElementById('weaponIcon');
+    const weaponPanelDiv = document.getElementById('weaponPanel');
+    const logsBody = document.getElementById('logsTableBody');
+    const refreshBtn = document.getElementById('manualRefresh');
+
+    // Helper: determine current weapon state from latest "AUTHORIZED - ON" / "AUTHORIZED - OFF"
+    // But we can also read from a custom node if exists, but based on logs we can infer last weapon command.
+    // For better UX, we'll analyze the latest authorized action that changed state.
+    // Alternatively, I'll store a local variable, but we rely on logs to reflect the actual last command from ESP32.
+    let currentWeaponState = false;  // false = OFF/LOCKED, true = ON/ARMED
+    let lastWeaponUpdate = 0;
+
+    // function to update weapon display based on string (ON/OFF)
+    function updateWeaponUI(stateBool) {
+        if(stateBool) {
+            weaponStateTextSpan.innerText = "ACTIVATED • WEAPON ON";
+            weaponBadgeDiv.innerHTML = '<i class="fas fa-power-off"></i> ARMED (HIGH)';
+            weaponBadgeDiv.style.background = "#7f1a1acc";
+            weaponBadgeDiv.style.color = "#ffb3b3";
+            weaponIcon.style.color = "#f97316";
+            weaponPanelDiv.style.borderLeftColor = "#f97316";
+        } else {
+            weaponStateTextSpan.innerText = "LOCKED • WEAPON OFF";
+            weaponBadgeDiv.innerHTML = '<i class="fas fa-lock"></i> SAFE (LOW)';
+            weaponBadgeDiv.style.background = "#0f2c3bcc";
+            weaponBadgeDiv.style.color = "#9ac8ff";
+            weaponIcon.style.color = "#6c8bb8";
+            weaponPanelDiv.style.borderLeftColor = "#3b82f6";
+        }
+    }
+
+    // Function to process all logs and compute stats, weapon state, and render table
+    function processLogsData(snapshot) {
+        if (!snapshot.exists()) {
+            logsBody.innerHTML = '<tr><td colspan="3" style="text-align:center;">📭 No logs yet. Scan a card.</td></tr>';
+            totalLogsSpan.innerText = '0';
+            authorizedSpan.innerText = '0';
+            unauthorizedSpan.innerText = '0';
+            lastUpdateSpan.innerText = '--:--';
+            updateWeaponUI(false);
+            return;
+        }
+
+        const logs = snapshot.val();
+        const logEntries = [];
+
+        // iterate over each unique key (timestamp/millis based key)
+        for (let key in logs) {
+            if (logs.hasOwnProperty(key)) {
+                const entry = logs[key];
+                if (entry && typeof entry === 'object') {
+                    logEntries.push({
+                        id: key,
+                        uid: entry.UID || "unknown",
+                        status: entry.status || "UNKNOWN",
+                        time: entry.time || "No Time"
+                    });
+                }
+            }
+        }
+
+        // sort descending by time string (best effort, but time format "DD-MM-YYYY HH:MM:SS" is sortable alphabetically)
+        logEntries.sort((a, b) => {
+            if (a.time === "No Time") return 1;
+            if (b.time === "No Time") return -1;
+            return b.time.localeCompare(a.time);
+        });
+
+        // stats counters
+        let total = logEntries.length;
+        let authorizedCount = 0;
+        let unauthorizedCount = 0;
+        
+        // determine weapon state: look for latest AUTHORIZED - ON or AUTHORIZED - OFF
+        let latestWeaponState = false; // default off
+        let foundWeaponState = false;
+
+        for (let i = 0; i < logEntries.length; i++) {
+            const st = logEntries[i].status;
+            if (st === "AUTHORIZED - ON") {
+                latestWeaponState = true;
+                foundWeaponState = true;
+                break;
+            } else if (st === "AUTHORIZED - OFF") {
+                latestWeaponState = false;
+                foundWeaponState = true;
+                break;
+            }
+            // If we find AUTHORIZED (legacy maybe) but ON/OFF pattern is precise
+            if (!foundWeaponState && st === "AUTHORIZED") {
+                // older logs? but arduino uses AUTHORIZED - ON/OFF, ignore ambiguity.
+            }
+        }
+        
+        // also count stats based on status string
+        logEntries.forEach(entry => {
+            const status = entry.status;
+            if (status === "AUTHORIZED - ON" || status === "AUTHORIZED - OFF" || status === "AUTHORIZED") {
+                authorizedCount++;
+            } else if (status === "UNAUTHORIZED") {
+                unauthorizedCount++;
+            } else {
+                // additional fallback
+                if (status.includes("AUTHORIZED")) authorizedCount++;
+                else if (status.includes("UNAUTHORIZED")) unauthorizedCount++;
+            }
+        });
+
+        // update weapon state UI if we found a state
+        if (foundWeaponState) {
+            currentWeaponState = latestWeaponState;
+            updateWeaponUI(currentWeaponState);
+        } else {
+            // fallback: keep previous or default lock
+            updateWeaponUI(false);
+        }
+
+        // Update stats numbers
+        totalLogsSpan.innerText = total;
+        authorizedSpan.innerText = authorizedCount;
+        unauthorizedSpan.innerText = unauthorizedCount;
+        
+        // latest timestamp from most recent log
+        if (logEntries.length > 0 && logEntries[0].time && logEntries[0].time !== "No Time") {
+            lastUpdateSpan.innerText = logEntries[0].time;
+        } else {
+            lastUpdateSpan.innerText = "No events";
+        }
+
+        // render table body (limit to latest 30 for readability)
+        const limitedEntries = logEntries.slice(0, 35);
+        if (limitedEntries.length === 0) {
+            logsBody.innerHTML = '<tr><td colspan="3" style="text-align:center;">✨ Waiting for first scan...</td></tr>';
+            return;
+        }
+
+        let htmlRows = '';
+        for (let entry of limitedEntries) {
+            let statusClass = '';
+            let statusDisplay = '';
+            const rawStatus = entry.status;
+            if (rawStatus === "AUTHORIZED - ON") {
+                statusClass = 'status-on';
+                statusDisplay = '<i class="fas fa-check-circle"></i> AUTHORIZED 🔓 ON';
+            } else if (rawStatus === "AUTHORIZED - OFF") {
+                statusClass = 'status-off';
+                statusDisplay = '<i class="fas fa-check-circle"></i> AUTHORIZED 🔒 OFF';
+            } else if (rawStatus === "AUTHORIZED") {
+                statusClass = 'status-on';
+                statusDisplay = '<i class="fas fa-check-circle"></i> AUTHORIZED (toggle)';
+            } else if (rawStatus === "UNAUTHORIZED") {
+                statusClass = 'status-denied';
+                statusDisplay = '<i class="fas fa-times-circle"></i> UNAUTHORIZED ⛔';
+            } else {
+                statusClass = 'status-denied';
+                statusDisplay = rawStatus;
+            }
+            
+            // format uid short
+            let uidShort = entry.uid.length > 12 ? entry.uid.substring(0, 12) + '..' : entry.uid;
+            htmlRows += `<tr>
+                            <td style="font-family: monospace; font-size:0.75rem;">${escapeHtml(entry.time)}</td>
+                            <td><span class="uid-badge">${escapeHtml(uidShort)}</span></td>
+                            <td><span class="${statusClass}">${statusDisplay}</span></td>
+                         </tr>`;
+        }
+        logsBody.innerHTML = htmlRows;
+    }
+
+    // simple escape
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+
+    // realtime listener on /logs
+    let initialLoadDone = false;
+    logsRef.on('value', (snapshot) => {
+        processLogsData(snapshot);
+        // add a subtle timestamp for UI feedback
+        const now = new Date();
+        const timeStr = now.toLocaleTimeString();
+        // optional: show last sync time in a tooltip, but not required
+        if(!initialLoadDone) {
+            console.log("Firebase realtime sync active");
+            initialLoadDone = true;
+        }
+    }, (error) => {
+        console.error("Firebase read error: ", error);
+        logsBody.innerHTML = '<tr><td colspan="3" style="text-align:center;color:#f88;">⚠️ Firebase connection error. Check DB rules.</td></tr>';
+    });
+
+    // manual refresh button (triggers re-read, but realtime is already active)
+    refreshBtn.addEventListener('click', () => {
+        logsRef.once('value').then((snapshot) => {
+            processLogsData(snapshot);
+            // visual feedback
+            refreshBtn.innerHTML = '<i class="fas fa-check"></i> Refreshed';
+            setTimeout(() => {
+                refreshBtn.innerHTML = '<i class="fas fa-sync-alt"></i> Refresh';
+            }, 1200);
+        }).catch(err => {
+            console.warn(err);
+        });
+    });
+    
+    // optional: additional weapon status indicator by checking the "weaponState" node if it existed? 
+    // but arduino code does not explicitly store weaponState node in DB. 
+    // We base from logs - it's reliable.
+    // For extra clarity, I'll also sync if any custom path, but not needed.
+    
+    // Simulate initial connection message after load
+    window.addEventListener('load', () => {
+        // show loading style
+        setTimeout(() => {
+            // just trigger UI readiness
+            document.querySelector('.status-badge .badge-text:first-child').style.opacity = '1';
+        }, 300);
+    });
+    
+    // Additional feature: create a background connection health indicator
+    setInterval(() => {
+        const connectedRef = firebase.database().ref('.info/connected');
+        connectedRef.on('value', (snap) => {
+            const connected = snap.val();
+            const ledDiv = document.querySelector('.live-led');
+            if (connected) {
+                ledDiv.style.backgroundColor = '#10b981';
+                ledDiv.style.boxShadow = '0 0 8px #10b981';
+            } else {
+                ledDiv.style.backgroundColor = '#ef4444';
+                ledDiv.style.boxShadow = '0 0 6px #ef4444';
+            }
+        });
+    }, 1000);
+    
+    // initial manual fetch to populate quickly
+    logsRef.once('value').then((snapshot) => {
+        processLogsData(snapshot);
+    });
+    
+    // Display the master card known in the system somewhere ( subtle )
+    const footerNote = document.querySelector('.footer-note');
+    if(footerNote) {
+        footerNote.innerHTML += `<span style="margin-left: 10px;">🔑 Master UID: B5A3BB1</span>`;
+    }
+</script>
+</body>
+</html>
